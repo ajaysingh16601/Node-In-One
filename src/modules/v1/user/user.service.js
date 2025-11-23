@@ -36,6 +36,35 @@ class UserService {
         };
     }
 
+    async getUsers({ search, limit = 10, exclude = [] }) {
+        const filter = { 
+            isDeleted: false,
+            _id: { $nin: exclude }
+        };
+
+        if (search) {
+            filter.$or = [
+                { firstname: { $regex: search, $options: 'i' } },
+                { lastname: { $regex: search, $options: 'i' } },
+                { email: { $regex: search, $options: 'i' } }
+            ];
+        }
+
+        const users = await User.find(filter)
+            .select('_id firstname lastname email profileImageUrl lastSeen')
+            .limit(parseInt(limit))
+            .sort({ firstname: 1 })
+            .lean();
+
+        return users.map(user => ({
+            _id: user._id,
+            name: `${user.firstname || ''} ${user.lastname || ''}`.trim() || user.email,
+            email: user.email,
+            avatar: user.profileImageUrl || null,
+            isOnline: user.lastSeen ? (Date.now() - new Date(user.lastSeen).getTime()) < 5 * 60 * 1000 : false
+        }));
+    }
+
 }
 
 export default new UserService();

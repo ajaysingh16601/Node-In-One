@@ -12,6 +12,7 @@ import v1Routes from './routes/v1/index.js';
 import './middlewares/googleStrategy.js';
 import { humanizeString } from 'ajeymanize-text-utils';
 import { config } from './config/env.js';
+import { setupSwagger } from './config/swagger.js';
 import path from 'path';
 import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
@@ -59,6 +60,9 @@ app.use((err, req, res, next) => {
 
 // API base path
 app.use('/api/v1', v1Routes);
+
+// Setup Swagger Documentation
+setupSwagger(app);
 
 // Global error handler
 app.use(errorHandler);

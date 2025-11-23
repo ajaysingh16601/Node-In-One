@@ -242,7 +242,7 @@ export const sendTestEmail = async (req, res) => {
         const job = await addEmailJob('custom_reminder', {
             userFilter: { email: userEmail },
             emailData: {
-                subject: '🧪 Test Email - Email System Working!',
+                subject: 'Test Email - Email System Working!',
                 content: 'This is a test email to verify that your email reminder system is working correctly.',
                 templateData: {
                     title: 'Test Email',
@@ -286,7 +286,7 @@ export const startQuickTestScheduler = async (req, res) => {
                 console.log('Quick test job triggered!');
                 
                 const job = await addEmailJob('daily_reminder', {
-                    subject: '⚡ Quick Test - Daily Reminder',
+                    subject: 'Quick Test - Daily Reminder',
                     content: `Quick test email sent at ${new Date().toLocaleTimeString()}`,
                     title: 'Quick Test Job',
                     actionUrl: 'http://localhost:3000/dashboard',

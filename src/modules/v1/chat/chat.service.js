@@ -52,3 +52,34 @@ export async function markRead(userId, conversationId, messageIds) {
     { $addToSet: { readBy: userId } }
   );
 }
+
+export async function updateParticipants(conversationId, userId, { add = [], remove = [] }) {
+  const conv = await Conversation.findOne({ _id: conversationId, type: 'group', participants: userId });
+  if (!conv) throw new Error('Conversation not found or not allowed');
+
+  if (add.length) {
+    await Conversation.findByIdAndUpdate(conversationId, { $addToSet: { participants: { $each: add } } });
+  }
+  if (remove.length) {
+    await Conversation.findByIdAndUpdate(conversationId, { $pull: { participants: { $in: remove } } });
+  }
+  return Conversation.findById(conversationId).populate('participants', 'firstname lastname email profileImageUrl');
+}
+
+export async function updateGroupDetails(conversationId, userId, { title, avatar }) {
+  const conv = await Conversation.findOne({ _id: conversationId, type: 'group', participants: userId });
+  if (!conv) throw new Error('Conversation not found or not allowed');
+
+  const updates = {};
+  if (title) updates.title = title;
+  // if (avatar) updates.avatar = avatar; // Assuming avatar field exists or will be added
+
+  return Conversation.findByIdAndUpdate(conversationId, updates, { new: true });
+}
+
+export async function leaveGroup(conversationId, userId) {
+  const conv = await Conversation.findOne({ _id: conversationId, type: 'group', participants: userId });
+  if (!conv) throw new Error('Conversation not found or not allowed');
+
+  await Conversation.findByIdAndUpdate(conversationId, { $pull: { participants: userId } });
+}

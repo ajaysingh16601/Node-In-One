@@ -10,5 +10,9 @@ router.use(authenticate);
 router.post('/conversations', ChatController.createConversation);
 router.get('/conversations', ChatController.listConversations);
 router.get('/conversations/:conversationId/messages', ChatController.getMessages);
+router.post('/conversations/:conversationId/messages', ChatController.sendMessage);
+router.put('/conversations/:conversationId/participants', ChatController.updateParticipants);
+router.put('/conversations/:conversationId', ChatController.updateGroupDetails);
+router.delete('/conversations/:conversationId/leave', ChatController.leaveGroup);
 
 export default router;
