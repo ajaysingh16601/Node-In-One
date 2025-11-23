@@ -410,7 +410,6 @@ async function processCustomReminderJob(data) {
 
 // Process database backup job
 async function processDatabaseBackupJob(data) {
-    console.log('🗄️ Starting database backup job...');
     
     try {
         const backupOptions = {
@@ -421,14 +420,13 @@ async function processDatabaseBackupJob(data) {
             collections: data.collections || null
         };
         
-        console.log('⚙️ Backup options:', backupOptions);
         
         // Perform the backup
         const backupResult = await createBackup(backupOptions);
         
         if (backupResult.success) {
-            console.log('✅ Database backup completed successfully');
-            console.log('📊 Backup details:', {
+            console.log('Database backup completed successfully');
+            console.log('Backup details:', {
                 name: backupResult.backupName,
                 duration: `${Math.round(backupResult.duration / 1000)}s`,
                 size: backupResult.stats?.sizeFormatted
@@ -450,7 +448,7 @@ async function processDatabaseBackupJob(data) {
         }
         
     } catch (error) {
-        console.error('❌ Database backup job failed:', error.message);
+        console.error('Database backup job failed:', error.message);
         
         return {
             success: false,

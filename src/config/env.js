@@ -56,6 +56,7 @@ class ConfigManager {
         encryption: {
           key: process.env.ENCRYPTION_KEY || 'default-encryption-key-change-in-production',
         },
+        redisUrl: process.env.REDIS_URL || 'redis://localhost:6379',
       };
 
       this.isInitialized = true;
@@ -91,6 +92,7 @@ class ConfigManager {
         encryption: {
           key: process.env.ENCRYPTION_KEY || 'default-encryption-key-change-in-production',
         },
+        redisUrl: process.env.REDIS_URL || 'redis://localhost:6379',
       };
 
       this.isInitialized = true;

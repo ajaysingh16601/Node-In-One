@@ -3,7 +3,7 @@ import { createServer } from 'http';
 import mongoose from 'mongoose';
 import { Server } from 'socket.io';
 import { createAdapter } from '@socket.io/redis-adapter';
-import { createClient } from 'redis';
+import { initRedis } from './config/redis.js';
 import app from './app.js';
 import { config } from './config/env.js';
 import socketAuth from './middlewares/socketAuth.js';
@@ -31,11 +31,7 @@ const io = new Server(server, {
 
     // Set up Redis adapter if Redis URL is configured
     if (config.redisUrl) {
-      const pubClient = createClient({ url: config.redisUrl });
-      const subClient = pubClient.duplicate();
-      
-      await pubClient.connect();
-      await subClient.connect();
+      const { pubClient, subClient } = await initRedis();
       
       io.adapter(createAdapter(pubClient, subClient));
       console.log('Redis adapter attached');

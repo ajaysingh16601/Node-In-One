@@ -298,7 +298,6 @@ class JobScheduler {
 
     // Trigger database backup
     async triggerDatabaseBackup(options = {}) {
-        console.log('🗄️ Triggering database backup...');
         
         try {
             const defaultOptions = {

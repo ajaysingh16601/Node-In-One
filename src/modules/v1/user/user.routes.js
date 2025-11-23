@@ -11,6 +11,7 @@ router.get('/profile', UserController.getProfile);
 router.put('/profile', validate(UserValidator.updateProfileSchema), UserController.updateProfile);
 router.delete('/account', UserController.deleteUserAccount);
 router.get('/list', UserController.listUsers);
+router.get('/', UserController.getUsers);
 // kyc details api will be added here later
 
 export default router;
