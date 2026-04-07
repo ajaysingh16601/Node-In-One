@@ -56,6 +56,7 @@ const userSchema = new mongoose.Schema(
         lastLoginAt: { type: Date, default: null },
         kycDetails: { type: mongoose.Schema.Types.ObjectId, ref: "KycDetails", default: null },
         profileImageUrl: { type: String, default: null },
+        profileImageS3Key: { type: String, default: null },
         lastSeen: { type: Date, default: Date.now },
         bio: { type: String, maxlength: 500, default: "" },
         createdAt: { type: Date, default: Date.now },

@@ -32,7 +32,10 @@ passport.use(
             googleId: profile.id,
             provider: "google",
             emailVerified: true,
+            // Store Google photo URL temporarily in profileImageUrl only as fallback
+            // (will be replaced once user uploads their own image via S3)
             profileImageUrl: profile.photos?.[0]?.value || null,
+            // profileImageS3Key remains null until user uploads their own image
           });
           return done(null, user);
         }
@@ -46,6 +49,10 @@ passport.use(
         user.googleId = profile.id;
         user.provider = "google";
         user.emailVerified = true;
+        // Only set Google photo if user doesn't already have a profile image
+        if (!user.profileImageUrl && !user.profileImageS3Key) {
+          user.profileImageUrl = profile.photos?.[0]?.value || null;
+        }
         await user.save();
 
         return done(null, user);

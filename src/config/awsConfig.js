@@ -1,4 +1,5 @@
-import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, GetObjectCommand, PutObjectCommand, DeleteObjectCommand, ListBucketsCommand } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import dotenv from 'dotenv';
 
 dotenv.config();
@@ -6,119 +7,111 @@ dotenv.config();
 class AWSConfig {
   constructor() {
     this.s3Client = new S3Client({
-      region: process.env.AWS_REGION,
+      region: process.env.AWS_REGION || 'us-east-1',
       credentials: {
         accessKeyId: process.env.AWS_ACCESS_KEY_ID,
         secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
       },
     });
 
-    this.bucketName = process.env.S3_BUCKET_NAME;
-    this.jwtSecretKey = process.env.JWT_SECRET_S3_KEY;
-    this.jwtRefreshSecretKey = process.env.JWT_SECRET_S3_KEY;
-    
-    // Cache for secrets
-    this.secretsCache = new Map();
-    this.cacheExpiry = new Map();
-    this.cacheDuration = 5 * 60 * 1000; // 5 minutes cache
+    this.bucketName = process.env.AWS_S3_BUCKET_NAME || process.env.S3_BUCKET_NAME;
   }
 
-  async getSecretFromS3(s3Key) {
+  // Upload file to S3
+  async uploadFile(key, fileBuffer, contentType = 'application/octet-stream') {
     try {
-      // Check cache first
-      if (this.isSecretCached(s3Key)) {
-        return this.secretsCache.get(s3Key);
-      }
+      const command = new PutObjectCommand({
+        Bucket: this.bucketName,
+        Key: key,
+        Body: fileBuffer,
+        ContentType: contentType,
+      });
 
+      const response = await this.s3Client.send(command);
+      return { success: true, key, etag: response.ETag };
+    } catch (error) {
+      console.error(`Error uploading file ${key} to S3:`, error);
+      throw new Error(`Failed to upload file to S3: ${error.message}`);
+    }
+  }
+
+  // Get file from S3
+  async getFile(key) {
+    try {
       const command = new GetObjectCommand({
         Bucket: this.bucketName,
-        Key: s3Key,
+        Key: key,
       });
 
       const response = await this.s3Client.send(command);
       
-      // Convert stream to string
+      // Convert stream to buffer
       const chunks = [];
       for await (const chunk of response.Body) {
         chunks.push(chunk);
       }
       
-      const secret = Buffer.concat(chunks).toString('utf-8').trim();
-      
-      // Cache the secret
-      this.cacheSecret(s3Key, secret);
-      
-      return secret;
+      return Buffer.concat(chunks);
     } catch (error) {
-      console.error(`Error fetching secret ${s3Key} from S3:`, error);
-      
-      // Fallback to environment variables if S3 fails
-      if (s3Key === this.jwtSecretKey) {
-        console.warn('Falling back to JWT_SECRET from environment variables');
-        return process.env.JWT_SECRET;
-      }
-      
-      if (s3Key === this.jwtRefreshSecretKey) {
-        console.warn('Falling back to JWT_REFRESH_SECRET from environment variables');
-        return process.env.JWT_REFRESH_SECRET;
-      }
-      
-      throw new Error(`Failed to retrieve secret: ${s3Key}`);
+      console.error(`Error fetching file ${key} from S3:`, error);
+      throw new Error(`Failed to retrieve file from S3: ${error.message}`);
     }
   }
 
-  isSecretCached(key) {
-    return this.secretsCache.has(key) && 
-           this.cacheExpiry.has(key) && 
-           Date.now() < this.cacheExpiry.get(key);
-  }
-
-  cacheSecret(key, secret) {
-    this.secretsCache.set(key, secret);
-    this.cacheExpiry.set(key, Date.now() + this.cacheDuration);
-  }
-
-  async getJWTSecret() {
+  // Delete file from S3
+  async deleteFile(key) {
     try {
-      return await this.getSecretFromS3(this.jwtSecretKey);
+      const command = new DeleteObjectCommand({
+        Bucket: this.bucketName,
+        Key: key,
+      });
+
+      await this.s3Client.send(command);
+      return { success: true, key };
     } catch (error) {
-      console.error('Failed to get JWT secret:', error);
-      throw error;
+      console.error(`Error deleting file ${key} from S3:`, error);
+      throw new Error(`Failed to delete file from S3: ${error.message}`);
     }
   }
 
-  async getJWTRefreshSecret() {
+  // Generate presigned upload URL
+  async generatePresignedUploadURL(key, contentType, expiresIn = 3600) {
     try {
-      return await this.getSecretFromS3(this.jwtRefreshSecretKey);
+      const command = new PutObjectCommand({
+        Bucket: this.bucketName,
+        Key: key,
+        ContentType: contentType,
+      });
+
+      const url = await getSignedUrl(this.s3Client, command, { expiresIn });
+      return url;
     } catch (error) {
-      console.error('Failed to get JWT refresh secret:', error);
-      throw error;
+      console.error('Error generating presigned upload URL:', error);
+      throw new Error(`Failed to generate presigned URL: ${error.message}`);
     }
   }
 
-  // Clear cache (useful for key rotation)
-  clearCache() {
-    this.secretsCache.clear();
-    this.cacheExpiry.clear();
-  }
-
-  // Warm up cache by pre-loading secrets
-  async warmupCache() {
+  // Generate presigned download URL
+  async generatePresignedDownloadURL(key, expiresIn = 3600) {
     try {
-      await Promise.all([
-        this.getJWTSecret(),
-        this.getJWTRefreshSecret()
-      ]);
+      const command = new GetObjectCommand({
+        Bucket: this.bucketName,
+        Key: key,
+      });
+
+      const url = await getSignedUrl(this.s3Client, command, { expiresIn });
+      return url;
     } catch (error) {
-      console.error('Failed to warm up secrets cache:', error);
-      throw error;
+      console.error('Error generating presigned download URL:', error);
+      throw new Error(`Failed to generate presigned download URL: ${error.message}`);
     }
   }
 
-  // Health check for AWS connection
+  // Health check for AWS S3 connection
   async healthCheck() {
     try {
-      await this.getJWTSecret();
+      const command = new ListBucketsCommand({});
+      await this.s3Client.send(command);
       return { status: 'healthy', message: 'AWS S3 connection successful' };
     } catch (error) {
       return { status: 'unhealthy', message: error.message };

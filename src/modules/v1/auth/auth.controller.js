@@ -60,6 +60,7 @@ export const login = async (req, res) => {
     }
 
     const result = await AuthService.handleLogin(email, password);
+    console.log('result: ', result);
     res.status(200).json(result);
   } catch (err) {
     console.error('Login error:', err.message);
@@ -103,9 +104,17 @@ export const verifyLoginOtp = async (req, res) => {
 export const issueJWTForGoogleUser = async (req, res, next) => {
   try {
     const user = req.user;
+    
+    // Import helper for profile image resolution
+    const { prepareUserForResponse } = (await import('../../../utils/profileImageResolver.js'));
+    const s3PresignedURLManager = (await import('../../../utils/s3PresignedUrl.js')).default;
+    
+    // Resolve profileImageUrl based on priority (S3 > Google > null)
+    const userForResponse = await prepareUserForResponse(user, s3PresignedURLManager, 3600);
+    
     const tokens = await generateToken(user._id);
 
-    res.status(200).json({ user, tokens });
+    res.status(200).json({ user: userForResponse, tokens });
   } catch (err) {
     next(err);
   }

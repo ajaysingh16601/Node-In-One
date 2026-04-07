@@ -72,9 +72,17 @@ export const verifyOtpAndLogin = async (email, otp, secret) => {
 
     await record.deleteOne();
     const user = await User.findOne({ email }).select("-password");
+    
+    // Import helper for profile image resolution
+    const { prepareUserForResponse } = (await import('../../../utils/profileImageResolver.js'));
+    const s3PresignedURLManager = (await import('../../../utils/s3PresignedUrl.js')).default;
+    
+    // Resolve profileImageUrl based on priority (S3 > Google > null)
+    const userForResponse = await prepareUserForResponse(user, s3PresignedURLManager, 3600);
+    
     const tokens = await generateToken(user._id);
 
-    return { user, tokens };
+    return { user: userForResponse, tokens };
 };
 
 // forgot password

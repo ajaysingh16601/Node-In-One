@@ -25,6 +25,7 @@ const io = new Server(server, {
 // Async IIFE for startup
 (async () => {
   try {
+    // Config is now synchronous (no S3 calls)
     // Connect to MongoDB
     await mongoose.connect(config.dbUri);
     console.log('MongoDB connected');
@@ -47,10 +48,10 @@ const io = new Server(server, {
 });
 
     // Initialize job scheduler
-    await initializeEmailQueue();
-    await initializeScheduler();
-    startAllJobs();
-    console.log('Job scheduler initialized and started');
+    // await initializeEmailQueue();
+    // await initializeScheduler();
+    // startAllJobs();
+    // console.log('Job scheduler initialized and started');
 
     // Start server
     server.listen(config.port, () => {

@@ -41,50 +41,58 @@ export default function initChatSocket(io) {
 
         const msg = await ChatService.createMessage(conversationId, me.id, { body, attachments });
 
-        // populate sender info to send to clients (minimal)
+        // populate sender info to send to clients (include all required fields)
         const payload = {
           _id: msg._id,
-          conversation: msg.conversation,
+          conversation: String(msg.conversation),
           sender: { _id: me.id, name: me.name },
-          body: msg.body,
-          attachments: msg.attachments,
-          createdAt: msg.createdAt
+          body: msg.body || '',
+          attachments: msg.attachments || [],
+          readBy: msg.readBy || [],
+          deliveredTo: msg.deliveredTo || [],
+          createdAt: msg.createdAt ? new Date(msg.createdAt).toISOString() : new Date().toISOString(),
+          updatedAt: msg.updatedAt ? new Date(msg.updatedAt).toISOString() : new Date().toISOString(),
         };
 
-        // emit to conversation room
-        io.to(`conversation:${conversationId}`).emit(CHAT_EVENTS.MESSAGE, payload);
+        // Emit to conversation room (includes all participants in the room, including sender)
+        // Use io.in() to ensure all sockets in the room receive it
+        io.in(`conversation:${conversationId}`).emit(CHAT_EVENTS.MESSAGE, payload);
 
+        // Also emit directly to the sender's socket to ensure immediate delivery
+        socket.emit(CHAT_EVENTS.MESSAGE, payload);
+
+        // Send notifications to participants not in the room
         const participants = conv.participants.map(String);
+        const room = io.sockets.adapter.rooms.get(`conversation:${conversationId}`);
+        const usersInRoom = room ? Array.from(room).map(socketId => {
+          const s = io.sockets.sockets.get(socketId);
+          return s?.data?.user?.id;
+        }).filter(Boolean) : [];
+
         participants.forEach(userId => {
-          if (userId !== me.id) {
-            const room = io.sockets.adapter.rooms.get(`conversation:${conversationId}`);
-            let isInRoom = false;
-            if (room) {
-              io.to(`user:${userId}`).emit('notification', {
-                type: 'NEW_MESSAGE',
-                message: payload,
-                conversationId
-              });
-            } else {
-              io.to(`user:${userId}`).emit('notification', {
-                type: 'NEW_MESSAGE',
-                message: payload,
-                conversationId
-              });
-            }
+          if (userId !== me.id && !usersInRoom.includes(userId)) {
+            io.to(`user:${userId}`).emit('notification', {
+              type: 'NEW_MESSAGE',
+              message: payload,
+              conversationId
+            });
           }
         });
 
         // ack the sender with server id (allows client to reconcile tempId)
         ack?.({ ok: true, message: payload, tempId });
       } catch (err) {
+        console.error('Error sending message:', err);
         ack?.({ ok: false, error: 'SERVER_ERROR' });
       }
     });
 
     // typing indicator
     socket.on('typing', ({ conversationId, isTyping }) => {
+      // include conversationId so clients can associate the typing event
+      // with the correct conversation (frontend expects conversationId)
       socket.to(`conversation:${conversationId}`).emit(CHAT_EVENTS.TYPING, {
+        conversationId,
         userId: me.id,
         isTyping
       });
